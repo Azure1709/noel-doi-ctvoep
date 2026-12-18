@@ -1,47 +1,376 @@
 'use strict';
-// Trang công khai chỉ hiển thị cảnh rừng. Google kiểm tra quyền trước khi cho đọc thiệp.
 (()=>{
- const scene=document.querySelector('#world'), hint=document.querySelector('#hint');
- const count=6;let current=0,last=0,drag,block=0,acc=0,dir=0;
- Walk.setCount(count);
- function go(index){
-   current=Math.max(0,index>count?0:index);
-   scene.classList.add('travel');
-   Walk.to(current,()=>{scene.classList.remove('travel')});
-   hint.querySelector('span').textContent=current===count?'Trở về đầu đường':current?'Dạo bước tiếp':'Cuộn hoặc vuốt lên để dạo bước';
- }
- hint.addEventListener('click',()=>go(current+1));
- scene.addEventListener('wheel',event=>{
-   if(event.ctrlKey||Math.abs(event.deltaY)<1)return;
-   event.preventDefault();
-   const now=performance.now(), sign=Math.sign(event.deltaY);
-   if(now-last>140||dir!==sign){acc=0;block=0}
-   dir=sign;last=now;
-   if(now<block)return;
-   acc+=event.deltaY*(event.deltaMode?30:1);
-   if(Math.abs(acc)<35)return;
-   block=now+840;acc=0;go(current+sign);
- },{passive:false});
- scene.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||e.target.closest('header,footer'))return;
-   drag={id:e.pointerId,y:e.clientY,start:Walk.at(current)};
-   scene.setPointerCapture(e.pointerId)
- });
- scene.addEventListener('pointermove',e=>{
-   if(e.pointerId!==drag?.id)return;
-   const dy=drag.y-e.clientY;
-   if(Math.abs(dy)>5)Walk.scrub(drag.start+Math.min(.95,Math.max(-.95,dy/innerHeight*1.65)));
- });
- scene.addEventListener('pointerup',e=>{
-   if(e.pointerId!==drag?.id)return;
-   const dy=drag.y-e.clientY;drag=null;
-   go(current+(Math.abs(dy)<6?1:Math.abs(dy)>30?Math.sign(dy):0));
- });
- scene.addEventListener('pointercancel',()=>{if(drag){drag=null;go(current)}});
- document.addEventListener('keydown',e=>{
-   if(e.altKey||e.metaKey||e.ctrlKey||e.repeat)return;
-   if(e.key==='Home')go(0);
-   else if(['ArrowRight','ArrowDown','PageDown'].includes(e.key))go(current+1);
-   else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key))go(current-1)
- });
+const $=s=>document.querySelector(s), preview=$('#preview');
+let cards=[],index=-1,shown=null,toastId,swipe;
+const send=$('#send'),write=$('#writeLink');
+const endpoint='https://script.google.com/macros/s/AKfycbyEpX6EVJZP8e2KucuybXQ_oijjfSs_SOkXFgUGk3KHDBgjesLwYLqpcG9sjbJ8BEQe/exec';
+$('#formLink').href=write.href;
+write.onclick=e=>{e.preventDefault();send.showModal()};
+$('#formLink').onclick=()=>send.close();
+send.querySelector('.close').onclick=()=>send.close();
+send.onclick=e=>{if(e.target===send)send.close()};
+let queued=false;
+let loading=true, failed=false;
+const forestSrc='assets/forest.webp';
+const num=n=>String(n).padStart(2,'0');
+const dialogOpen=()=>preview.open||send.open;
+function toast(s,hold=3000){
+  clearTimeout(toastId);const t=$('#status');
+  t.textContent=s;t.hidden=!s;if(s)toastId=setTimeout(()=>t.hidden=true,hold);
+}
+function photo(img,item){
+  const button=img.closest('.photo');
+  img.referrerPolicy='no-referrer';
+  delete img.dataset.retry;
+  const paint=src=>{
+    img.alt=item.file?'Ảnh trong thiệp của '+item.from:'Rừng thông phủ tuyết';
+    img.src=src;
+    button.style.setProperty('--photo','url("'+src+'")');
+    button.disabled=false;delete button.dataset.state;
+    if(preview.open&&shown?.contains(img))$('#preview img').src=src;
+  };
+  const error=()=>{
+    if(!img.isConnected)return;
+    img.onerror=null;img.src=forestSrc;img.dataset.retry='1';
+    button.style.removeProperty('--photo');
+    img.alt='Ảnh chưa tải được';button.setAttribute('aria-label','Thử tải lại ảnh');
+    button.disabled=false;button.dataset.state='Chạm để tải lại ảnh';
+    thumbs.delete(item.file);fullSize.delete(item.file);
+  };
+  button.setAttribute('aria-label','Xem ảnh lớn');
+  img.onerror=error;
+  if(!item.file){paint(forestSrc);return}
+  const cached=thumbs.get(item.file);
+  if(cached)paint(cached);
+  else{
+    img.alt='Đang tải ảnh';img.src=forestSrc;
+    button.dataset.state='Đang tải ảnh…';button.disabled=true;
+    picture(item.file).then(src=>{if(img.isConnected)paint(src)}).catch(error);
+  }
+}
+
+function openPhoto(img){
+  const large=$('#preview img');large.alt=img.alt;large.src=img.src;
+  preview.showModal();
+}
+function updateSizes(){
+  if(!shown)return;
+  const m=shown.querySelector('.message');
+  const long=m.scrollHeight>m.clientHeight+2;
+  m.tabIndex=long?0:-1;
+  m.classList.toggle('more',long&&m.scrollTop+m.clientHeight+3<m.scrollHeight);
+  m.onscroll=()=>m.classList.toggle('more',m.scrollTop+m.clientHeight+3<m.scrollHeight);
+}
+window.addEventListener('resize',updateSizes);
+document.fonts?.ready.then(updateSizes);
+function show(n){
+  const reduced=Winter.reduced.matches;
+
+  const next=(n%cards.length+cards.length)%cards.length;
+  index=next;
+  const item=cards[index];
+  const fragment=$('#letter').content.cloneNode(true);
+  const wrap=fragment.querySelector('.letterWrap'),letter=wrap.querySelector('.letter');
+  const image=letter.querySelector('.photo img'),message=letter.querySelector('.message');
+  const signature=letter.querySelector('.signed'),title=letter.querySelector('h1');
+  title.textContent='Gửi '+item.to+',';
+  message.textContent=item.text;
+  signature.querySelector('span').textContent=item.from;
+  signature.classList.toggle('hand',/^[\x20-\x7e\u00c0-\u00ff]+$/.test(item.from));
+  if(item.to.length>16||item.from.length>17){
+    if(item.to.length>16)title.style.fontSize='1.15rem';
+    if(item.from.length>17)signature.style.fontSize='1.05rem';
+    if(item.to.length>30||item.from.length>32){
+      title.textContent='Gửi '+(item.to.length>30?'bạn':item.to)+',';
+      message.textContent=(item.to.length>30?'Gửi '+item.to+',\n\n':'')+item.text+(item.from.length>32?'\n\nTừ '+item.from:'');
+      if(item.from.length>32)signature.querySelector('span').textContent='Thân gửi';
+    }
+  }
+  letter.setAttribute('aria-label','Thiệp của '+item.from);
+  photo(image,item);
+  letter.querySelector('.photo').onclick=()=>image.dataset.retry?photo(image,item):openPhoto(image);
+  letter.querySelector('.stow').onclick=()=>{hide();controls()};
+  wrap.classList.toggle('left',index%2===1);
+  $('#cards').replaceChildren(fragment);shown=wrap;
+  if(!reduced){
+    const pop=letter.animate([
+      {transform:'translateY(31%) scale(.44) rotate(-8deg)',opacity:0},
+      {opacity:1,offset:.37},
+      {transform:'translateY(-1.8%) scale(1.05) rotate(var(--tilt))',offset:.62},
+      {transform:'translateY(.4%) scale(.985) rotate(var(--tilt))',offset:.83},
+      {transform:'translateY(0) scale(1) rotate(var(--tilt))'}
+    ],{duration:490,easing:'cubic-bezier(.25,.65,.29,1)',fill:'backwards'});
+    pop.onfinish=updateSizes;
+  }
+  updateSizes();
+  controls();
+  prepare(index);
+}
+let destination=0,busy=false;
+const world=$('#world');
+function controls(){
+  const intro=!destination,waiting=!cards.length;
+  if(shown&&cards[index]){
+    const item=cards[index],text='Thiệp '+(index+1)+' trên '+cards.length+', từ '+item.from+' gửi '+item.to;
+    if($('#announce').textContent!==text)$('#announce').textContent=text;
+  }
+  $('#begin').hidden=!intro&&!!shown;
+  $('#begin').disabled=loading&&queued;
+  $('#begin span').textContent=intro?'Bắt đầu dạo bước':'Mở lại thiệp';
+  $('nav').hidden=intro||!shown;
+  $('#current').textContent=num(destination);$('#total').textContent=num(cards.length);
+  $('#next').setAttribute('aria-label',destination===cards.length?'Quay về đầu đường':'Cây tiếp theo');
+  $('#next').title=destination===cards.length?'Quay về đầu đường':'Cây tiếp theo';
+  $('#dedication').textContent=waiting&&loading?'Giáng Sinh cùng đội CTV OEP':waiting&&failed?'Chưa đọc được thiệp. Trang sẽ tự thử lại.':waiting?'Đội CTV OEP · Chờ thiệp đầu tiên':cards.length+' lời chúc gửi '+(cards.every(c=>c.to===cards[0].to)?cards[0].to:'bạn');
+  const phone=matchMedia('(pointer:coarse), (max-width:650px)').matches;
+  $('#hint').hidden=waiting&&!loading;
+  $('#hint span').textContent=!intro&&destination===cards.length?'Cuộn tiếp để về đầu đường':phone?'Vuốt lên để đi tiếp':'Cuộn chuột hoặc vuốt lên để đi tiếp';
+  if(!busy&&destination>0&&!shown)$('#hint span').textContent=phone?'Vuốt để đi tiếp':'Cuộn để đi tiếp';
+  $('#home').hidden=intro;
+  world.classList.toggle('onPath',!intro);
+  if(waiting){
+    $('#begin span').textContent=loading?(queued?'Đang mở thiệp…':'Bắt đầu dạo bước'):failed?'Thử lại':'Gửi tấm thiệp đầu tiên';
+  }
+}
+function queueFirst(){
+  if(loading&&!cards.length){queued=true;controls();return true}
+  return false;
+}
+function hide(){
+  const old=shown;shown=null;
+  if(!old)return;
+  old.inert=true;
+  if(Winter.reduced.matches){old.remove();return}
+  const a=old.animate([{opacity:1},{opacity:0,translate:'0 7%',scale:.87}],{duration:175,easing:'ease-out',fill:'forwards'});
+  a.onfinish=()=>old.remove()
+}
+function visit(n,instant=false){
+  n=Math.max(0,Math.min(cards.length,n));
+  const reopening=n===destination&&!shown&&!busy;
+  destination=n;lastMove=performance.now();busy=true;swipe=null;hide();
+  world.classList.add('travel');
+  world.classList.toggle('onPath',n!==0);
+  world.classList.toggle('oddStop',n%2===1);
+  $('#home').hidden=!n;
+  $('#begin').hidden=true;$('nav').hidden=n===0;
+  $('#current').textContent=num(n);
+  const arrive=()=>{
+    world.classList.remove('travel');busy=false;
+    index=destination-1;
+    if(destination&&cards[index])show(index);
+    else{controls();$('#announce').textContent='Đầu đường, '+cards.length+' tấm thiệp'}
+  };
+  Walk.to(n,arrive,instant||reopening&&!dragged);
+  dragged=false;
+}
+let dragged=false,lastMove=-Infinity;
+function go(direction,manual=false){
+  if(dialogOpen()||(direction>0&&queueFirst())||!cards.length)return;
+  if(busy&&!manual&&performance.now()-lastMove<350)return;
+  const target=destination+direction;
+  if(target<0)return;
+  visit(target>cards.length?0:target);
+}
+$('#previous').onclick=()=>go(-1,true);
+$('#next').onclick=()=>go(1,true);
+$('#home').onclick=()=>visit(0);
+$('#begin').onclick=()=>{
+  if(queueFirst())return;
+  if(!cards.length){if(failed){queued=true;refresh()}else write.click();return}
+  visit(destination||1);
+};
+document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||dialogOpen()||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(e.key==='Escape'&&shown){hide();controls();return}
+  if(e.target.closest('.message')&&['ArrowUp','ArrowDown','PageDown','PageUp',' '].includes(e.key))return;
+  if(e.key==='Home'){e.preventDefault();visit(0);return}
+  if(['ArrowRight','ArrowDown','PageDown','ArrowLeft','ArrowUp','PageUp'].includes(e.key)){
+    e.preventDefault();go(['ArrowRight','ArrowDown','PageDown'].includes(e.key)?1:-1,!e.repeat)
+  }
+});
+let amount=0,lastWheel=0,fired=false,previousSign=0;
+world.addEventListener('wheel',e=>{
+  if(dialogOpen()||e.ctrlKey||e.metaKey)return;
+  const m=e.target.closest('.message');
+  if(m&&Math.abs(e.deltaY)>=Math.abs(e.deltaX)&&m.scrollHeight>m.clientHeight+2&&
+    ((e.deltaY>0&&m.scrollTop+m.clientHeight+2<m.scrollHeight)||(e.deltaY<0&&m.scrollTop>1)))return;
+  e.preventDefault();
+  const t=performance.now();
+  const change=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*(e.deltaMode===1?18:e.deltaMode===2?300:1);
+  if(!change)return;
+  if(t-lastWheel>138||Math.sign(change)!==previousSign){amount=0;fired=false}
+  lastWheel=t;previousSign=Math.sign(change);
+  amount+=change;
+  const deliberate=Math.abs(change)>=40&&t-lastMove>520;
+  if(Math.abs(amount)>=23&&(!fired||deliberate)){go(Math.sign(amount));amount=0;fired=true}
+},{passive:false});
+let suppress=0;
+world.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||dialogOpen()||busy||e.target.closest('header,footer,.stow,a')||(!cards.length&&!loading))return;
+  const m=e.target.closest('.message');
+  if(e.pointerType==='mouse'&&!e.target.closest('button'))world.setPointerCapture?.(e.pointerId);
+  swipe={x:e.clientX,y:e.clientY,id:e.pointerId,reading:m&&m.scrollHeight>m.clientHeight+2};
+});
+function delta(e){
+  const dx=swipe.x-e.clientX,dy=swipe.y-e.clientY;
+  return Math.abs(dx)>Math.abs(dy)?dx:swipe.reading?0:dy;
+}
+world.addEventListener('pointermove',e=>{
+  if(!swipe||swipe.id!==e.pointerId||!cards.length||Winter.reduced.matches)return;
+  const d=delta(e),k=destination+Math.sign(d);
+  const a=Walk.at(destination);
+  if(Math.abs(d)<10||k<0||k>cards.length){if(dragged)Walk.scrub(a);return}
+  if(!dragged){
+    world.setPointerCapture?.(e.pointerId);hide();dragged=true;world.classList.add('travel');
+  }
+  const progress=Math.min(.985,(Math.abs(d)-10)/Math.min(420,innerHeight*.46));
+  Walk.scrub(a+(Walk.at(k)-a)*progress);
+});
+world.addEventListener('pointercancel',()=>{if(dragged)visit(destination);swipe=null});
+world.addEventListener('pointerup',e=>{
+  if(!swipe||swipe.id!==e.pointerId)return;
+  const d=delta(e);swipe=null;
+  if(Math.abs(d)>=35){
+    suppress=performance.now()+120;
+    if(destination===0&&d<0)visit(0);
+    else go(Math.sign(d),true);
+  }else if(dragged)visit(destination)
+});
+world.addEventListener('click',e=>{
+  if(performance.now()<suppress&&!e.target.closest('header,footer')){e.preventDefault();e.stopPropagation();return}
+  if(busy||e.target.closest('a,button,footer,header,.letter'))return;
+  if(!cards.length){queueFirst();return}
+  const hit=[...document.querySelectorAll('.fir[data-stop]')].find(node=>{
+    const b=node.getBoundingClientRect();
+    return e.clientY>b.top&&e.clientY<b.bottom&&Math.abs(e.clientX-(b.left+b.width/2))<b.width*(.13+.37*(e.clientY-b.top)/b.height);
+  });
+  if(hit)visit(Number(hit.dataset.stop));
+},true);
+world.addEventListener('dragstart',e=>e.preventDefault());
+
+
+preview.querySelector('.close').onclick=()=>preview.close();
+preview.addEventListener('click',e=>{if(e.target===preview)preview.close()});
+preview.addEventListener('close',()=>$('#preview img').removeAttribute('src'));
+// The public feed never accepts a Drive ID, a spreadsheet range or a write request.
+const token=/^[\w-]{43}$/;
+const safeImage=src=>typeof src==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(src);
+const thumbs=new Map(),fullSize=new Map(),batches=new Map();
+let inFlight=false,failures=0;
+async function request(params){
+  const url=new URL(endpoint);
+  url.search=new URLSearchParams(params);
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),40000);
+  try{
+    const res=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+    if(!res.ok)throw Error('Không tải được dữ liệu');
+    const body=await res.json();
+    if(body.error)throw Error('Nội dung chưa sẵn sàng');
+    return body;
+  }finally{clearTimeout(timeout)}
+}
+function storeThumbs(previews,list){
+  if(!previews)return;
+  for(const {file} of list){
+    if(file&&safeImage(previews[file])){
+      if(thumbs.size>=30)thumbs.delete(thumbs.keys().next().value);
+      thumbs.set(file,previews[file]);
+    }
+  }
+}
+function picture(file){
+  if(thumbs.has(file))return Promise.resolve(thumbs.get(file));
+  if(fullSize.has(file))return fullSize.get(file);
+  const p=request({view:'photo',id:file}).then(({image})=>{
+    if(!safeImage(image))throw Error('Ảnh không hợp lệ');
+    return image;
+  }).catch(e=>{fullSize.delete(file);throw e});
+  if(fullSize.size>=6)fullSize.delete(fullSize.keys().next().value);
+  fullSize.set(file,p);
+  return p;
+}
+function prepare(i){
+  // Load six small images per group and prefetch a nearby missing picture.
+  const start=2+Math.floor(i/6)*6;
+  const group=cards.slice(start,start+6);
+  const key=start+'|'+group.map(c=>c.file).join('|');
+  if(group.some(c=>c.file&&!thumbs.has(c.file))&&!batches.has(key)){
+    batches.set(key,true);
+    if(batches.size>8)batches.delete(batches.keys().next().value);
+    request({view:'thumbs',start}).then(({previews})=>{
+      storeThumbs(previews,cards.slice(start,start+6));
+      const active=cards[index];
+      const img=shown?.querySelector('.photo img');
+      if(img&&active?.file&&thumbs.has(active.file)&&img.closest('.photo').dataset.state){
+        photo(img,active);
+      }
+      // Start the next missing images early, with at most two new requests here.
+      const missing=group.filter(c=>c.file&&!thumbs.has(c.file)&&cards.some(x=>x.file===c.file));
+      for(const item of missing.slice(0,2))picture(item.file).catch(()=>{});
+    }).catch(()=>batches.delete(key));
+  }
+  const ahead=cards[i+1]?.file;
+  if(ahead&&!thumbs.has(ahead))picture(ahead).catch(()=>{});
+}
+
+const comparable=a=>JSON.stringify(a);
+function apply(incoming,initial){
+  const old=cards,oldIndex=destination-1;
+  const preserve=!initial;
+  const anchor=old[oldIndex];
+  const added=preserve?Math.max(0,incoming.length-old.length):0;
+  const changed=comparable(incoming)!==comparable(old);
+
+  if(changed&&preview.open) {
+    const active=incoming.find(c=>c.id===anchor?.id);
+    if(!preserve||!active||comparable(active)!==comparable(anchor)){preview.close();$('#preview img').removeAttribute('src')}
+  }
+  if(changed&&preserve){
+    const files=new Set(incoming.map(c=>c.file));
+    for(const cache of [thumbs,fullSize])for(const k of cache.keys())if(!files.has(k))cache.delete(k);
+  }
+  cards=incoming;
+
+  if(!changed&&preserve&&!busy&&cards.length===0)controls();
+  if(changed||!preserve){
+    Walk.setCount(cards.length);
+    prepare(Math.max(0,destination-1));
+    if(!preserve){visit(queued&&cards.length?1:0,!queued);queued=false}
+    else if(destination){
+      const keep=anchor?.id?cards.findIndex(c=>c.id===anchor.id):oldIndex;
+      const safe=Math.max(0,Math.min(cards.length,keep<0?oldIndex+1:keep+1));
+      if(destination!==safe||comparable(anchor)!==comparable(cards[safe-1]))visit(safe,true);
+      else if(!busy)controls()
+    }else controls();
+
+  }
+
+  if(added)toast('Vừa có thêm '+added+' cây thông mới!',4000);
+}
+let first=true,timer;
+async function refresh(){
+  if(inFlight)return;
+  clearTimeout(timer);inFlight=true;
+  if(first){loading=true;failed=false;controls()}
+  try{
+    const result=await request({view:'cards',...(first?{preview:'1'}:{})});
+    if(!Array.isArray(result?.cards))throw Error('invalid');
+    failed=loading=false;failures=0;
+    const incoming=result.cards.filter(c=>c&&token.test(c.id)&&typeof c.from==='string'&&typeof c.text==='string').map(c=>({
+      id:c.id,from:c.from,text:c.text,to:'đội CTV OEP',file:token.test(c.file)?c.file:''
+    }));
+    storeThumbs(result.previews,incoming);
+    apply(incoming,first);first=false;
+  }catch{
+    loading=false;failed=true;queued=false;failures++;
+    if(first)controls();
+    else if(failures===2)toast('Tạm mất kết nối. Trang vẫn giữ thiệp đã tải và sẽ thử lại.');
+  }finally{
+    inFlight=false;
+    if(!document.hidden)timer=setTimeout(refresh,30000)
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else refresh()});
+controls();refresh();
 })();
