@@ -43,9 +43,8 @@ nav,.glass,.round,#hint,.tools,.plain,.primary,.outline,.panelHead{display:flex;
 .letter{--tilt:2.6deg;position:absolute;inset:0;background:linear-gradient(120deg,#fcf4df,#fffcf2 54%,#f4e6cf);color:var(--ink);border-radius:4px 3px 6px 3px;padding:5.1% 5.1% 3.6%;box-shadow:0 22px 55px -9px #000c26a8,0 5px 14px #00092244,inset 0 0 1px 1px #9d69392b,inset 0 0 32px #d5994117;display:flex;flex-direction:column;transform-origin:45% 89%;transform:rotate(var(--tilt));pointer-events:auto}
 .letter::before{content:"";position:absolute;inset:0;background:url(assets/fibre.svg);border-radius:inherit;mix-blend-mode:multiply;opacity:.68;pointer-events:none}
 .tape{position:absolute;z-index:2;width:32%;height:6.3%;top:-2.1%;left:34%;rotate:-6deg;opacity:.93;box-shadow:inset 0 1px #ffffff3d;clip-path:polygon(0 0,100% 0,99% 11%,100% 23%,98.7% 36%,100% 50%,99% 66%,100% 78%,99% 90%,100% 100%,0 100%,1% 86%,0 74%,1% 62%,0 50%,1.2% 38%,0 24%,1% 11%);background:url(assets/fibre.svg),repeating-linear-gradient(90deg,transparent 0 7px,#fff5e36b 7px 14px),repeating-linear-gradient(transparent 0 7px,#fff5e368 7px 14px),#b52e2e}
-.photo{position:relative;display:block;width:100%;height:44.5%;overflow:hidden;flex:none;background:#dcd5c7;border-radius:2px;cursor:zoom-in}
-.photo img{display:block;width:100%;height:100%;object-fit:cover}
-.photo img{transition:transform .55s}
+.photo{position:relative;display:block;width:100%;height:44.5%;overflow:hidden;flex:none;border-radius:2px;cursor:zoom-in}
+.photo img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}
 .photo>span{display:flex;align-items:center;justify-content:center;position:absolute;bottom:10px;right:10px;width:32px;height:32px;border-radius:50%;background:#10223b99;color:white;opacity:0;transition:opacity .22s}
 .photo svg{width:17px}
 .photo:focus-visible span{opacity:1}
@@ -53,7 +52,7 @@ nav,.glass,.round,#hint,.tools,.plain,.primary,.outline,.panelHead{display:flex;
 h1{color:var(--red);font:italic clamp(1.48rem,calc(var(--card)*.077),2.4rem)/1.24 var(--serif);letter-spacing:-.03em;overflow-wrap:anywhere}
 .message{font:clamp(1rem,calc(var(--card)*.045),1.34rem)/1.62 var(--serif);overflow-wrap:anywhere;white-space:pre-line;margin-top:3%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a948418c transparent;touch-action:pan-y pinch-zoom;user-select:text;min-height:0;padding-right:1%}
 .end{margin-top:auto;padding-top:3%;display:flex;align-items:center;justify-content:space-between;gap:5%;flex:none}
-.stamp{width:29%;opacity:.76;mix-blend-mode:multiply;transform:translate(-6%,0) rotate(-5deg)}
+.stamp{width:29%;aspect-ratio:155/88;opacity:.76;mix-blend-mode:multiply;transform:translate(-6%,0) rotate(-5deg)}
 .signed{display:flex;align-items:center;justify-content:flex-end;gap:8px;line-height:1.25;max-width:69%;color:var(--red);transform:rotate(-5deg);padding-bottom:3%;font:italic clamp(1.25rem,calc(var(--card)*.065),2rem)/1.18 var(--serif)}
 .signed.hand{font:normal clamp(1.9rem,calc(var(--card)*.095),2.95rem)/1 Caveat,cursive}
 .signed span{text-align:right;overflow-wrap:anywhere}
@@ -80,7 +79,6 @@ dialog::backdrop{background:#051229a3;backdrop-filter:blur(8px)}
 #preview .close{position:absolute;top:12px;right:12px;color:white;background:#061431a0}
 @media (hover:hover){
  .glass:hover{background:#ffffff29;border-color:#fffd;scale:1.05}
- .photo:hover img{transform:scale(1.035)}
  .photo:hover span{opacity:1}
  .plain:hover{text-decoration:underline;text-underline-offset:3px}
  .outline:hover,.letterTile:hover,.close:hover{background:#f1ebe0}
@@ -178,8 +176,9 @@ nav button:disabled{opacity:.43;cursor:default}
 .stow{position:absolute;right:-13px;top:-13px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#fff7e8;border:1px solid #49251129;color:#734e42;box-shadow:0 3px 10px #0002;z-index:4}
 .stow svg{width:18px;height:18px}
 .stow:hover{color:#b42021}
-#cards .photo{height:auto;aspect-ratio:16/9}
-#cards .message{cursor:text}
+#cards .photo{height:auto;aspect-ratio:var(--photo-ratio,16/9);max-height:46%}
+#cards .writing{padding-inline:0;min-width:0}
+#cards .message{cursor:text;padding-right:0}
 #hint{cursor:default}
 #hint .mouse{animation:nudge 2.4s infinite}
 @keyframes nudge{0%,40%,100%{translate:0 0}20%{translate:0 3px}}
@@ -204,8 +203,7 @@ footer{transition:opacity .3s}
   #cards .end{padding-top:1%}
 }
 @media (max-height:700px),(min-aspect-ratio:4/5) and (max-width:840px){
- #cards .photo{max-height:42%;aspect-ratio:16/9;height:auto;width:auto;max-width:100%;align-self:center}
- #cards .photo img{width:100%;aspect-ratio:16/9}
+ #cards .photo{max-height:42%}
  #cards .signed.hand{font-size:1.66rem}
  #cards .end{padding-top:1%}
 }
@@ -248,10 +246,6 @@ footer{transition:opacity .3s}
 #writeLink:hover{scale:1}
 #begin:disabled{opacity:1;cursor:progress}
 #begin:disabled svg{animation:pulse 1.1s infinite alternate}
-#cards .photo img{object-fit:contain;background:#192f47}
-#cards .photo{background:#192f47}
-#cards .photo::before{content:"";position:absolute;inset:-18%;background:var(--photo) center/cover;filter:blur(13px) brightness(.7);pointer-events:none}
-#cards .photo img{position:relative;background:transparent}
 #cards .photo[data-state]::after{content:attr(data-state);position:absolute;inset:auto 0 0;display:block;color:white;text-align:center;font:400 .87rem/1.4 Inter,sans-serif;padding:22px 6px 9px;background:linear-gradient(transparent,#0b233acc)}
 #cards .photo:disabled{opacity:1}
 #cards .photo:disabled span{display:none}
@@ -262,3 +256,58 @@ footer{transition:opacity .3s}
 #formLink{display:inline-block;color:#fff9ea;background:#185445;border-radius:30px;padding:13px 20px;font-weight:700;text-decoration:none}
 @media(max-width:650px){#writeLink{left:4.4vw;padding:0 13px}#writeLink svg{width:16px}#writeLink{gap:6px}}
 @media(max-height:550px) and (orientation:landscape){#world.onPath #writeLink{display:none}}
+
+/* Keep long letters beside their tree, with the original tilt. */
+#cards .letterWrap.expanded {
+  --sheet-height:min(var(--paperH) * 1.14, var(--reading-height));
+  width:min(var(--card) * 1.1, 100% - 2 * var(--offset) - 52px);
+  height:var(--sheet-height);
+  top:var(--reading-center);
+}
+@media (max-aspect-ratio:4/5), (max-width:650px) and (orientation:portrait) {
+  #cards .letterWrap.expanded {
+    width:min(var(--card) * 1.06, 100% - 42px);
+    top:calc(var(--edge) + var(--available) - var(--sheet-height) * .5);
+  }
+}
+#cards .expanded .letter {padding:4% 4.5% 3%}
+#cards .expanded .writing {padding-top:3%}
+#cards .expanded .message {margin-top:2%;line-height:1.4}
+#cards .expanded .end {padding-top:2%}
+#cards .expanded .stamp {width:22%}
+#cards .expanded .signed {padding-bottom:1%;min-width:0}
+
+/* Make space inside the same sheet before splitting the message into pages. */
+#cards .compact .photo {max-height:36%}
+#cards .compact .writing {padding-top:2%}
+#cards .compact h1 {font-size:clamp(1.15rem,3.4dvh,1.75rem)}
+#cards .compact .message {font-size:clamp(1rem,2dvh,1.18rem);line-height:1.34}
+#cards .compact .signed {font-size:clamp(1.1rem,3dvh,1.6rem)}
+#cards .compact .signed.hand {font-size:clamp(1.4rem,3.8dvh,2rem)}
+@media (max-height:550px) and (orientation:landscape) {
+  #cards .compact .letter {padding:3% 4% 2%}
+  #cards .compact .message {font-size:.92rem;line-height:1.3;margin-top:1%}
+  #cards .compact .stamp {width:17%}
+  #cards .compact .end {padding-top:1%}
+}
+
+#cards .square .photo {width:auto;height:100%;align-self:center}
+
+/* Portrait photos share a row with the greeting; the footer spans both columns. */
+#cards .portrait .letter {
+  display:grid;
+  grid-template-columns:41% minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;
+  column-gap:4%;
+}
+#cards .portrait .photo {max-height:100%;min-height:0;align-self:center}
+#cards .portrait .writing {padding:0;justify-content:center}
+#cards .portrait h1 {font-size:clamp(1.1rem,var(--card) * .057,1.65rem)}
+#cards .portrait .message {margin-top:5%;line-height:1.35}
+#cards .portrait .end {grid-column:1 / -1}
+
+#cards .message.paged {overflow:hidden;column-count:1;column-fill:auto;column-gap:0;orphans:1;widows:1}
+.letterPages:not([hidden]) + .stamp {display:none}
+.letterPages {display:flex;align-items:center;gap:6px;flex:none;color:var(--red);font-size:.8rem}
+.letterPages button {width:32px;height:32px;font-size:1.45rem;border-radius:50%;background:#9d292710}
+.letterPages button:disabled {opacity:.35;cursor:default}

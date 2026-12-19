@@ -25,14 +25,12 @@ function photo(img,item){
   const paint=src=>{
     img.alt=item.file?'Ảnh trong thiệp của '+item.from:'Rừng thông phủ tuyết';
     img.src=src;
-    button.style.setProperty('--photo','url("'+src+'")');
     button.disabled=false;delete button.dataset.state;
     if(preview.open&&shown?.contains(img))$('#preview img').src=src;
   };
   const error=()=>{
     if(!img.isConnected)return;
     img.onerror=null;img.src=forestSrc;img.dataset.retry='1';
-    button.style.removeProperty('--photo');
     img.alt='Ảnh chưa tải được';button.setAttribute('aria-label','Thử tải lại ảnh');
     button.disabled=false;button.dataset.state='Chạm để tải lại ảnh';
     thumbs.delete(item.file);fullSize.delete(item.file);
@@ -53,16 +51,61 @@ function openPhoto(img){
   const large=$('#preview img');large.alt=img.alt;large.src=img.src;
   preview.showModal();
 }
+// Flow into one column per page without splitting the text or losing line breaks.
+function paginate(message,pager){
+  const [prev,label,next]=pager.children;
+  pager.hidden=false;
+  message.classList.add('paged');
+  const width=parseFloat(getComputedStyle(message).width);
+  const total=Math.round(message.scrollWidth/width);
+  if(!Number.isFinite(total)||total<2){
+    // Keep native scrolling available if the browser cannot fragment the text.
+    pager.hidden=true;
+    message.classList.remove('paged');
+    return;
+  }
+  let page=0;
+  function turn(n){
+    page=Math.max(0,Math.min(n,total-1));
+    pager.dataset.page=page;
+    message.scrollLeft=page*width;
+    label.textContent=(page+1)+' / '+total;
+    prev.disabled=page===0;
+    next.disabled=page===total-1;
+  }
+  prev.onclick=()=>turn(page-1);
+  next.onclick=()=>turn(page+1);
+  pager.onkeydown=e=>{
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();
+    turn(page+(e.key==='ArrowRight'?1:-1));
+  };
+  turn(Number(pager.dataset.page)||0);
+}
 function updateSizes(){
   if(!shown)return;
-  const m=shown.querySelector('.message');
-  const long=m.scrollHeight>m.clientHeight+2;
-  m.tabIndex=long?0:-1;
-  m.classList.toggle('more',long&&m.scrollTop+m.clientHeight+3<m.scrollHeight);
-  m.onscroll=()=>m.classList.toggle('more',m.scrollTop+m.clientHeight+3<m.scrollHeight);
+  const m=shown.querySelector('.message'),pager=shown.querySelector('.letterPages');
+  const overflows=()=>m.scrollHeight>m.clientHeight+1;
+  shown.classList.remove('expanded','compact');
+  pager.hidden=true;
+  m.classList.remove('paged','more');
+  m.scrollTop=m.scrollLeft=0;
+  if(overflows()){
+    const header=$('header'),top=header.offsetTop+header.offsetHeight+16;
+    const bottom=$('footer').offsetTop-16;
+    shown.style.setProperty('--reading-height',(bottom-top)+'px');
+    shown.style.setProperty('--reading-center',(top+bottom)/2+'px');
+    shown.classList.add('expanded');
+    if(overflows())shown.classList.add('compact');
+    if(overflows())paginate(m,pager);
+  }
+  const scrollable=pager.hidden&&overflows();
+  m.tabIndex=scrollable?0:-1;
+  m.classList.toggle('more',scrollable);
+  m.onscroll=scrollable?()=>m.classList.toggle('more',m.scrollTop+m.clientHeight+3<m.scrollHeight):null;
 }
 window.addEventListener('resize',updateSizes);
-document.fonts?.ready.then(updateSizes);
+document.fonts?.addEventListener('loadingdone',updateSizes);
 function show(n){
   const reduced=Winter.reduced.matches;
 
@@ -87,23 +130,31 @@ function show(n){
     }
   }
   letter.setAttribute('aria-label','Thiệp của '+item.from);
+  // The placeholder and the actual photo can have different orientations.
+  image.onload=()=>{
+    if(shown!==wrap)return;
+    const {naturalWidth:w,naturalHeight:h}=image;
+    wrap.classList.toggle('portrait',h>w);
+    wrap.classList.toggle('square',w===h);
+    wrap.style.setProperty('--photo-ratio',w+' / '+h);
+    updateSizes();
+  };
   photo(image,item);
   letter.querySelector('.photo').onclick=()=>image.dataset.retry?photo(image,item):openPhoto(image);
   letter.querySelector('.stow').onclick=()=>{hide();controls()};
   wrap.classList.toggle('left',index%2===1);
   $('#cards').replaceChildren(fragment);shown=wrap;
+  controls();
+  updateSizes();
   if(!reduced){
-    const pop=letter.animate([
+    letter.animate([
       {transform:'translateY(31%) scale(.44) rotate(-8deg)',opacity:0},
       {opacity:1,offset:.37},
       {transform:'translateY(-1.8%) scale(1.05) rotate(var(--tilt))',offset:.62},
       {transform:'translateY(.4%) scale(.985) rotate(var(--tilt))',offset:.83},
       {transform:'translateY(0) scale(1) rotate(var(--tilt))'}
     ],{duration:490,easing:'cubic-bezier(.25,.65,.29,1)',fill:'backwards'});
-    pop.onfinish=updateSizes;
   }
-  updateSizes();
-  controls();
   prepare(index);
 }
 let destination=0,busy=false;
@@ -206,7 +257,7 @@ world.addEventListener('wheel',e=>{
 },{passive:false});
 let suppress=0;
 world.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||dialogOpen()||busy||e.target.closest('header,footer,.stow,a')||(!cards.length&&!loading))return;
+  if(!e.isPrimary||e.button!==0||dialogOpen()||busy||e.target.closest('header,footer,.stow,.letterPages,a')||(!cards.length&&!loading))return;
   const m=e.target.closest('.message');
   if(e.pointerType==='mouse'&&!e.target.closest('button'))world.setPointerCapture?.(e.pointerId);
   swipe={x:e.clientX,y:e.clientY,id:e.pointerId,reading:m&&m.scrollHeight>m.clientHeight+2};
