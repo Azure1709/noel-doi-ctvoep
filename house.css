@@ -1,0 +1,55 @@
+/* Ngôi nhà cuối đường */
+#jumpLast{font-size:.92rem;color:#fff6de;line-height:1.4;text-decoration:underline;text-decoration-color:#ffe7c375;text-underline-offset:5px;text-shadow:0 2px 5px #132139;min-height:28px}
+#jumpLast:hover{color:#ffdfa1}
+#lodge,#living{position:absolute;inset:0;width:100%;height:100%}
+#lodge{z-index:2;background:#102443;isolation:isolate;animation:approach 1s cubic-bezier(.42,.05,.34,.95) both;touch-action:none}
+@keyframes approach{0%{opacity:0;filter:blur(6px);transform:scale(.94)}100%{opacity:1;filter:none;transform:none}}
+#living{display:block;outline:none;touch-action:none;cursor:default}
+.arrived #living{cursor:grab}
+.arrived #living.aim{cursor:pointer}.arrived #living.dragging{cursor:grabbing}
+#pauseSpin{display:none}
+#world.inHome header{gap:10px}
+#world.inHome .glass{background:#27130fc4;color:#fff1d6;border-color:#fdd28f87;box-shadow:0 3px 12px #16090244}
+#world.inHome .glass:hover{background:#4e2417db}
+#world.inHome #music{margin-left:0}
+#world.inHome #home{margin-right:auto}
+#world.arrived #pauseSpin{display:grid;place-items:center}
+#pauseSpin[aria-pressed=true] .halt,#pauseSpin[aria-pressed=false] .go{display:none}
+#roomBar,#roomTip{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;opacity:0;transition:opacity .55s;pointer-events:none;visibility:hidden}
+#roomBar{display:flex;align-items:center;justify-content:center;gap:10px;bottom:max(15px,env(safe-area-inset-bottom));flex-wrap:wrap}
+.arrived #roomBar{pointer-events:auto;opacity:1;visibility:visible}
+#roomBar .glass,#drawn{padding:0 16px;border-radius:40px;height:43px;gap:7px;font-size:.88rem;font-weight:400}
+#roomBar svg{width:18px;height:18px}#drawn{display:flex;align-items:center;font-variant-numeric:tabular-nums;color:#ffe9a6;background:#30120acd;border:1px solid #ecbe71a1}
+#drawn:before{content:'★';font-size:1.08rem}
+#roomTip{bottom:calc(70px + env(safe-area-inset-bottom));font:.94rem/1.55 Lora,Georgia,serif;text-align:center;padding:7px 16px;border-radius:22px;background:#150904ad;text-shadow:0 1px 3px #160701;color:#fff7df}
+#roomTip.lit{opacity:1;visibility:visible}
+#roomBar #groups{padding-inline:0;gap:0}
+#groups button{width:38px;height:42px;font-size:1.6rem}
+#world.inHome #cards{z-index:4;transition:background .3s}
+#world.inHome.reading #cards{background:#190b06a1;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);pointer-events:auto;cursor:pointer}
+#world.inHome.reading header{z-index:5}
+#world.inHome #cards .letterWrap{--offset:0px;--card:min(82vw,51dvh,494px);--paperH:min(66dvh,calc(var(--card)*1.29));top:51%;left:50%}
+#world.inHome #cards .letter{--tilt:-1deg;cursor:default}
+#world.inHome #cards .letterWrap.expanded{width:min(88vw,55dvh,522px);height:min(73dvh,var(--reading-height));top:var(--reading-center)}
+#world.inHome .stow{height:42px;width:42px}
+#world.inHome.reading #roomBar,#world.inHome.reading #roomTip{visibility:hidden}
+@media(max-width:520px){
+  #roomBar{gap:7px;width:100%}
+  #roomBar .glass,#drawn{font-size:.8125rem;height:40px;padding-inline:12px}
+  #roomBar #groups:not([hidden]){order:-1;flex-basis:61%;margin:0 15%;background:#27130fd9}
+  #roomTip{font-size:.84rem;padding:7px 12px}
+  #lodge:has(#groups:not([hidden])) #roomTip{bottom:calc(111px + env(safe-area-inset-bottom))}
+  #world.inHome #cards .letterWrap{--card:min(86vw,53dvh);--paperH:min(calc(var(--card)*1.42),69dvh)}
+  #world.inHome #cards .letterWrap.expanded{height:min(78dvh,var(--reading-height))}
+}
+@media(min-aspect-ratio: 17/10){
+ #roomBar{left:3.6vw;transform:none;justify-content:flex-start}
+ #roomTip{bottom:5.4vh;right:3.6vw;left:auto;transform:none;max-width:24vw}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #roomBar{display:grid;left:2.5vw;gap:4px}
+  #roomBar .glass,#drawn{font-size:.75rem;height:34px;padding-inline:10px;justify-content:center}
+  #roomTip{font-size:.8125rem}
+  #world.inHome #cards .letterWrap{--card:min(49vw,78dvh);--paperH:73dvh;top:51%}
+  #world.inHome #cards .letterWrap.expanded{height:78dvh;top:51%;width:54vw}
+}

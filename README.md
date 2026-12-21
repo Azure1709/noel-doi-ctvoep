@@ -10,6 +10,14 @@ Khung thiệp tự mở rộng theo độ dài lời chúc. Nếu thư vẫn dà
 
 Chọn **Gửi lời chúc** để gửi vài dòng và một tấm ảnh qua Google Forms. **Tên, ảnh và lời chúc sẽ hiển thị công khai**, nên hãy chọn ảnh bạn được phép chia sẻ.
 
+## Ngôi nhà cuối đường
+
+Cuộn tiếp sau thiệp cuối để vào nhà. Nếu muốn đi nhanh, chọn **Đến thiệp cuối** ở đầu đường rồi bấm mũi tên sang phải.
+
+- Cây thông tự xoay chậm. Kéo để xoay cây hoặc nhấn nút tạm dừng. Chạm vào một tấm thiệp để đọc và xem ảnh.
+- Mỗi lượt có đủ các số từ 1 đến 30, mỗi số xuất hiện một lần. Có 15 quả cầu vàng và 15 quả cầu đỏ chứa số. Các quả còn lại chỉ bung pháo hoa. Chọn **Chơi lượt mới** khi đã mở đủ 30 số.
+- Dùng phím mũi tên để xoay cây, phím cách để dừng hoặc tiếp tục, Enter để đọc thiệp và G để chọn quả cầu gần giữa màn hình. Nhấn Esc để đóng thiệp hoặc trở về đường tuyết.
+
 ## Chạy trên máy (local)
 
 Đây là trang web tĩnh viết bằng HTML, CSS và JavaScript, không cần bước build. Chọn một trong hai cách sau:

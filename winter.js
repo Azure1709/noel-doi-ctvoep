@@ -47,7 +47,7 @@ const Winter=(()=>{
   }
   function resume(){
     cancelAnimationFrame(frame);tx=ty=dx=dy=drift=0;fit();
-    if(!document.hidden&&!reduced.matches)frame=requestAnimationFrame(run);
+    if(!document.hidden&&!reduced.matches&&!get('#world').classList.contains('inHome'))frame=requestAnimationFrame(run);
   }
   window.addEventListener('resize',fit);
   window.addEventListener('pointermove',e=>{
@@ -58,5 +58,5 @@ const Winter=(()=>{
   document.addEventListener('visibilitychange',resume);
   reduced.addEventListener('change',resume);
   resume();
-  return{reduced,advance(velocity){drift=velocity}};
+  return{reduced,advance(velocity){drift=velocity},resume,pause(){cancelAnimationFrame(frame)}};
 })();
